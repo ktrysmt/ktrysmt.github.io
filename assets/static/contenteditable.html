@@ -1,19 +1,195 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <title>Memo</title>
-  </head>
-  <body style="background-color:#333;color:white;height:100vh;margin: 0; padding: 0;">
-    <div id="header" style="height:1em;"></div>
-    <div contenteditable id="editor" style="height:-webkit-fill-available;outline:none;max-width: 800px;margin: 0px auto 0;display: block;padding: 0;height:calc(100% - 1em);">
-      <br>
-    </div>
-  </body>
-  <script>
-    var div = document.querySelector("#editor");
-    div.innerHTML = localStorage.getItem("memo");
-    document.body.setAttribute("spellcheck",false);
-    setTimeout(function() { div.focus(); }, 0);
-    setInterval(function() { localStorage.setItem("memo", document.querySelector("#editor").innerHTML)}, 1000);
-  </script>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memo</title>
+<style>
+:root{color-scheme:dark}
+body{background:#333;color:#e6e6e6;margin:0;height:100vh;
+  font:15px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,"Hiragino Kaku Gothic ProN",Meiryo,monospace}
+#header{height:1em}
+#editor{outline:none;max-width:800px;min-height:calc(100% - 1em);margin:0 auto;padding:0 12px;
+  white-space:pre-wrap;overflow-wrap:break-word;caret-color:#fff}
+.mk{color:#6b7481;font-weight:400;font-style:normal}
+.h1,.h2,.h3,.h4,.h5,.h6{color:#79c0ff;font-weight:700}
+.h1{font-size:1.6em}.h2{font-size:1.35em}.h3{font-size:1.15em}
+.st{color:#fff;font-weight:700}
+.em{color:#dcdcdc;font-style:italic}
+.del{color:#8b949e;text-decoration:line-through}
+.cd{color:#ffab70;background:#0003;border-radius:3px}
+.a{color:#79c0ff;text-decoration:underline}
+.url{color:#6b7481}
+.q{color:#9fb4c4;font-style:italic}
+.li{color:#d2a8ff;font-weight:700}
+.tk{color:#3fb950;font-weight:700}
+.hr,.fence{color:#6b7481}
+.pre{color:#a5d6a7}
+</style>
+</head>
+<body>
+<div id="header"></div>
+<div id="editor" contenteditable spellcheck="false"><div><br></div></div>
+<script>
+(function () {
+  var ed = document.getElementById('editor'), KEY = 'memo', MARK = '\uE000';
+
+  /* ---------- markdown -> highlighted html (text itself stays raw) ---------- */
+  var ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return ENT[c]; }); }
+  function tag(c, s) { return '<span class="' + c + '">' + s + '</span>'; }   /* s: escaped */
+  function mk(s) { return tag('mk', s); }
+  function pair(s, n, c) { return mk(s.slice(0, n)) + tag(c, s.slice(n, s.length - n)) + mk(s.slice(s.length - n)); }
+
+  var INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*|__[^_]+__)|(\*[^*]+\*|_[^_]+_)|(~~[^~]+~~)|(!?\[[^\]]*\]\([^)]*\))|(https?:\/\/[^\s<>()]+)/g;
+
+  function inline(s) {
+    return esc(s).replace(INLINE, function (m, code, st, em, del, link, url) {
+      if (code) return pair(code, 1, 'cd');
+      if (st) return pair(st, 2, 'st');
+      if (em) return pair(em, 1, 'em');
+      if (del) return pair(del, 2, 'del');
+      if (link) {
+        var p = link.match(/^(!?\[)([^\]]*)(\]\()([^)]*)(\))$/);
+        return p ? mk(p[1]) + tag('a', p[2]) + mk(p[3]) + tag('url', p[4]) + mk(p[5]) : m;
+      }
+      return tag('a', url);
+    });
+  }
+
+  function lineHtml(s) {
+    var m;
+    if (!s) return '';
+    if ((m = s.match(/^(\s*)(#{1,6})(\s+)(.*)$/)))
+      return tag('h' + m[2].length, m[1] + mk(m[2]) + m[3] + inline(m[4]));
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(s)) return tag('hr', esc(s));
+    if ((m = s.match(/^(\s*>+\s?)(.*)$/))) return mk(esc(m[1])) + tag('q', inline(m[2]));
+    if ((m = s.match(/^(\s*)([-*+]|\d+[.)])(\s+)(.*)$/))) {
+      var rest = m[4], box = '', t = rest.match(/^(\[[ xX]\])(\s*)([\s\S]*)$/);
+      if (t) { box = tag(t[1].charAt(1) === ' ' ? 'mk' : 'tk', t[1]) + t[2]; rest = t[3]; }
+      return m[1] + tag('li', m[2]) + m[3] + box + inline(rest);
+    }
+    return inline(s);
+  }
+
+  function render(text) {
+    var lines = text.split('\n'), out = '', fence = false, i, s, h;
+    for (i = 0; i < lines.length; i++) {
+      s = lines[i];
+      if (/^\s*(```|~~~)/.test(s)) { h = tag('fence', esc(s)); fence = !fence; }
+      else if (fence) h = tag('pre', esc(s));
+      else h = lineHtml(s);
+      out += '<div>' + (h || '<br>') + '</div>';
+    }
+    ed.innerHTML = out;
+  }
+
+  /* ---------- dom -> markdown text ---------- */
+  var BLOCK = /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|TR|SECTION|ARTICLE)$/;
+  function hasBlock(el) {
+    for (var c = el.firstChild; c; c = c.nextSibling)
+      if (c.nodeType === 1 && BLOCK.test(c.nodeName)) return true;
+    return false;
+  }
+  function readText() {
+    var out = '', started = false;
+    (function walk(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { out += c.nodeValue; if (c.nodeValue) started = true; }
+        else if (c.nodeName === 'BR') { if (c.nextSibling) { out += '\n'; started = true; } }
+        else if (c.nodeType === 1) {
+          if (BLOCK.test(c.nodeName) && !hasBlock(c)) { if (started) out += '\n'; started = true; }
+          walk(c);
+        }
+      }
+    })(ed);
+    return out;
+  }
+
+  /* ---------- caret <-> text offset (marker char round-trip) ---------- */
+  function read() {
+    var sel = getSelection(), node = null, r;
+    if (sel.rangeCount && ed.contains(sel.anchorNode)) {
+      r = sel.getRangeAt(0).cloneRange();
+      r.collapse(false);
+      node = document.createTextNode(MARK);
+      r.insertNode(node);
+    }
+    var t = readText(), i = t.indexOf(MARK);
+    if (node) node.parentNode.removeChild(node);
+    return { text: i < 0 ? t : t.slice(0, i) + t.slice(i + MARK.length), pos: i };
+  }
+
+  function setCaret(pos) {
+    if (pos < 0 || !ed.children.length) return;
+    var i, el, len, n = null, acc = 0, w, r = document.createRange();
+    for (i = 0; i < ed.children.length; i++) {
+      el = ed.children[i];
+      len = el.textContent.length;
+      if (pos <= len || i === ed.children.length - 1) {
+        if (pos > len) pos = len;
+        w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while ((n = w.nextNode())) {
+          if (acc + n.nodeValue.length >= pos) { r.setStart(n, pos - acc); break; }
+          acc += n.nodeValue.length;
+        }
+        if (!n) r.setStart(el, 0);
+        r.collapse(true);
+        var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        return;
+      }
+      pos -= len + 1;
+    }
+  }
+
+  /* ---------- state (full re-render kills native undo, so keep our own) ---------- */
+  var undo = [], redo = [], stamp = 0, prev = { text: '', pos: -1 };
+
+  function apply(st) {
+    var y = window.scrollY;
+    render(st.text);
+    setCaret(st.pos);
+    window.scrollTo(0, y);
+    prev = st;
+    localStorage.setItem(KEY, st.text);
+  }
+
+  function onInput() {
+    var now = read();
+    if (now.text === prev.text) { prev = now; return; }
+    if (Date.now() - stamp > 500) {
+      undo.push(prev); redo.length = 0; stamp = Date.now();
+      if (undo.length > 300) undo.shift();
+    }
+    apply(now);
+  }
+
+  function step(from, to) {
+    if (!from.length) return;
+    to.push(read());
+    apply(from.pop());
+    stamp = 0;
+  }
+
+  ed.addEventListener('input', function (e) { if (!e.isComposing) onInput(); });
+  ed.addEventListener('compositionend', onInput);
+  ed.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) step(redo, undo); else step(undo, redo);
+    }
+  });
+
+  /* ---------- boot (migrate the old innerHTML-based store once) ---------- */
+  var saved = localStorage.getItem(KEY) || '';
+  if (/<(br|div|p|span|h[1-6])\b/i.test(saved)) {
+    localStorage.setItem(KEY + '.html.bak', saved);
+    ed.innerHTML = saved;
+    saved = readText();
+  }
+  apply({ text: saved, pos: -1 });
+  setTimeout(function () { ed.focus(); setCaret(0); }, 0);
+})();
+</script>
+</body>
 </html>
