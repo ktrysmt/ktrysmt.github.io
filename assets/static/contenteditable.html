@@ -6,25 +6,25 @@
 <title>Memo</title>
 <style>
 :root{color-scheme:dark}
-body{background:#333;color:#e6e6e6;margin:0;height:100vh;
-  font:15px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,"Hiragino Kaku Gothic ProN",Meiryo,monospace}
+/* no font-family: follow the browser's configured default font */
+body{background:#1b1d1e;color:#f8f8f2;margin:0;height:100vh;font-size:15px;line-height:1.75}
 #header{height:1em}
 #editor{outline:none;max-width:800px;min-height:calc(100% - 1em);margin:0 auto;padding:0 12px;
-  white-space:pre-wrap;overflow-wrap:break-word;caret-color:#fff}
-.mk{color:#6b7481;font-weight:400;font-style:normal}
-.h1,.h2,.h3,.h4,.h5,.h6{color:#79c0ff;font-weight:700}
-.h1{font-size:1.6em}.h2{font-size:1.35em}.h3{font-size:1.15em}
-.st{color:#fff;font-weight:700}
-.em{color:#dcdcdc;font-style:italic}
-.del{color:#8b949e;text-decoration:line-through}
-.cd{color:#ffab70;background:#0003;border-radius:3px}
-.a{color:#79c0ff;text-decoration:underline}
-.url{color:#6b7481}
-.q{color:#9fb4c4;font-style:italic}
-.li{color:#d2a8ff;font-weight:700}
-.tk{color:#3fb950;font-weight:700}
-.hr,.fence{color:#6b7481}
-.pre{color:#a5d6a7}
+  white-space:pre-wrap;overflow-wrap:break-word;caret-color:#f8f8f2}
+/* molokai palette */
+.mk{color:#75715e;font-weight:400;font-style:normal}
+.h1,.h2,.h3,.h4,.h5,.h6{color:#f92672;font-weight:700}
+.st{color:#fd971f;font-weight:700}
+.em{color:#e6db74;font-style:italic}
+.del{color:#75715e;text-decoration:line-through}
+.cd{color:#a6e22e;background:#ffffff14;border-radius:3px}
+.a{color:#66d9ef;text-decoration:underline}
+.url{color:#75715e}
+.q{color:#e6db74;font-style:italic}
+.li{color:#ae81ff;font-weight:700}
+.tk{color:#a6e22e;font-weight:700}
+.hr,.fence{color:#75715e}
+.pre{color:#a6e22e}
 </style>
 </head>
 <body>
@@ -77,7 +77,7 @@ body{background:#333;color:#e6e6e6;margin:0;height:100vh;
     for (i = 0; i < lines.length; i++) {
       s = lines[i];
       if (/^\s*(```|~~~)/.test(s)) { h = tag('fence', esc(s)); fence = !fence; }
-      else if (fence) h = tag('pre', esc(s));
+      else if (fence) h = s ? tag('pre', esc(s)) : '';   /* empty span makes a zero-height div */
       else h = lineHtml(s);
       out += '<div>' + (h || '<br>') + '</div>';
     }
@@ -154,14 +154,42 @@ body{background:#333;color:#e6e6e6;margin:0;height:100vh;
     localStorage.setItem(KEY, st.text);
   }
 
-  function onInput() {
-    var now = read();
+  function commit(now) {
     if (now.text === prev.text) { prev = now; return; }
     if (Date.now() - stamp > 500) {
       undo.push(prev); redo.length = 0; stamp = Date.now();
       if (undo.length > 300) undo.shift();
     }
     apply(now);
+  }
+
+  function onInput() { commit(read()); }
+
+  /* ---------- list auto-continuation on Enter ---------- */
+  function fenced(text, upto) {
+    var n = 0, ls = text.slice(0, upto).split('\n'), i;
+    for (i = 0; i < ls.length; i++) if (/^\s*(```|~~~)/.test(ls[i])) n++;
+    return n % 2 === 1;
+  }
+
+  function continueList(e) {
+    if (!getSelection().isCollapsed) return;
+    var st = read();
+    if (st.pos < 0) return;
+    var head = st.text.slice(0, st.pos), start = head.lastIndexOf('\n') + 1;
+    if (fenced(st.text, start)) return;
+    var end = st.text.indexOf('\n', st.pos);
+    if (end < 0) end = st.text.length;
+    var m = st.text.slice(start, end).match(/^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/);
+    if (!m) return;
+    e.preventDefault();
+    if (!m[5]) {                       /* empty item: drop the marker, end the list */
+      commit({ text: st.text.slice(0, start) + st.text.slice(end), pos: start });
+      return;
+    }
+    var mark = /^\d/.test(m[2]) ? (parseInt(m[2], 10) + 1) + m[2].slice(-1) : m[2];
+    var ins = '\n' + m[1] + mark + m[3] + (m[4] ? '[ ] ' : '');
+    commit({ text: head + ins + st.text.slice(st.pos), pos: st.pos + ins.length });
   }
 
   function step(from, to) {
@@ -177,7 +205,10 @@ body{background:#333;color:#e6e6e6;margin:0;height:100vh;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) step(redo, undo); else step(undo, redo);
+      return;
     }
+    if (e.key === 'Enter' && !e.isComposing && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey)
+      continueList(e);
   });
 
   /* ---------- boot (migrate the old innerHTML-based store once) ---------- */
