@@ -1017,8 +1017,7 @@ h2.month {
   color: #5694f1;
 }
 
-#post-meta a,
-#post-meta .author {
+#post-meta a {
   display: inline-flex;
   display: -webkit-inline-flex;
   align-items: flex-end;
