@@ -4,6 +4,7 @@ userid: ktrysmt
 locale: ja_JP
 description: "SREとかセキュリティガバナンスとか"
 url: 'https://ktrysmt.github.io'
+timezone: Asia/Tokyo
 permalink: /blog/:title/
 exclude: []
 #
