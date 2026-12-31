@@ -83,6 +83,7 @@ Posts must use exactly one of the following categories:
 - `Cloud Infrastructure`
 - `Developer Tools`
 - `Engineering Practices`
+- `Health`
 - `Programming`
 - `Security Governance`
 

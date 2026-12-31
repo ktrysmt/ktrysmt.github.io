@@ -6,7 +6,7 @@ permalink: /blog/
 description: "SREとかセキュリティガバナンスとか"
 ---
 
-{% assign category_order = "AI Engineering,Cloud Infrastructure,Developer Tools,Engineering Practices,Programming,Security Governance" | split: "," %}
+{% assign category_order = "AI Engineering,Cloud Infrastructure,Developer Tools,Engineering Practices,Health,Programming,Security Governance" | split: "," %}
 <div class="category-filter">
   <a href="#" class="category-filter-link active" data-category="all">All ({{ site.posts.size }})</a>
   {% for cat_name in category_order %}
