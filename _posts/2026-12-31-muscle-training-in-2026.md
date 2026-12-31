@@ -6,7 +6,7 @@ categories: [Health]
 published: true
 description: "2026年の筋トレの記録。食事、トレーニング種目、効かせ方、サプリ、最近の課題と2027年の方針をまとめました。"
 tags:
-  - management
+  - muscle-training
 ---
 
 2022年の8月に筋トレを始めて4年ちょっと経った。

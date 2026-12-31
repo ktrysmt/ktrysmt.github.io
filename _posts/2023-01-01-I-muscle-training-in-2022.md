@@ -6,7 +6,7 @@ categories: [Health]
 published: true
 description: "2022年から始めた筋トレの知見を総まとめ。動機づけ・習慣化・ルーチン構築・食事管理・タンパク質摂取量の目安など、初心者向けに実践的な情報を紹介します。"
 tags:
-  - management
+  - muscle-training
 ---
 
 久々のブログ投稿。少し前から筋トレを始めたので執筆のリハビリがてらの雑記です。
